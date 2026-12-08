@@ -71,36 +71,6 @@ class AuthController extends Controller
                 'access_token' => $token,
             ],
         ], 200);
-        // $validated = Validator::make($request->all(),[
-        //     'email' => 'required|string|email',
-        //     'password' => 'required|string|min:8',
-        // ]);
-
-        // if($validated->fails()){
-        //     return response()->json([
-        //         'status' => 'failed',
-        //         'message' => $validated->errors()
-        //     ], 422);
-        // }
-
-        // if(Auth::attempt([
-        //     'email' => $request->email,
-        //     'password' => $request->password
-        // ])){
-        //     // /** @var User $user */
-        //     $user = Auth::user();
-        //     $token = $user->createToken('api-token')->plainTextToken;
-        //     return response()->json([
-        //         'status' => 'success',
-        //         'message' => 'Logged in successfully',
-        //         'user' => $user,
-        //         'token' => $token
-        //     ], 200);
-        // }
-        // return response()->json([
-        //     'status' => 'fail',
-        //     'message' => 'Invalid login credentials'
-        // ], 401);
     }
 
     /**
@@ -123,10 +93,21 @@ class AuthController extends Controller
         }
 
         // image upload
-        
+        $imagePath= null;
+        if($request->hasFile('profile_picture') && $request->file('profile_picture')->isValid()){
+            $file = $request->file('profile_picture');
+            // generate a unique file path for the uploaded image
+            $fileName = time() . '_' . $file->getClientOriginalName();
+            // store the file with the generated unique file name
+            $file->move(public_path('storage/profile'), $fileName);
+            $imagePath = 'storage/profile/' . $fileName;
+        }
 
         // Registration logic here, e.g., create the user
-        $user = User::create($validated->validated());
+        $user = User::create(array_merge(
+            $validated->validated(),
+            ['profile_picture' => $imagePath]
+        ));
 
         return response()->json([
             'status' => 'success',
