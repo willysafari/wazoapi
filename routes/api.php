@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\API\AuthController;
 use App\Http\Controllers\API\WazoCategory;
+use App\Http\Controllers\API\WazoPostController;
 use App\Http\Controllers\TestController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::apiResource('categories', WazoCategory::class);
+    // route for updating blog post image
+    Route::post('/blog-post-image/{post}', [WazoPostController::class, 'blogPostImage']);
+    Route::apiResource('posts', WazoPostController::class);
 
 });
 
