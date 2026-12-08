@@ -22,9 +22,15 @@ Route::middleware('auth:sanctum')->group(function () {
         return response()->json($request->user());
     });
 
-    Route::apiResource('categories', WazoCategory::class);
+    Route::middleware('role:admin')->group(function () {
+        Route::apiResource('categories', WazoCategory::class);
+    });
+    Route::middleware('role:admin,author')->group(function () {
+        Route::post('/blog-post-image/{post}', [WazoPostController::class, 'blogPostImage']);
+        Route::apiResource('posts', WazoPostController::class);
+    });
     // route for updating blog post image
-    Route::post('/blog-post-image/{post}', [WazoPostController::class, 'blogPostImage']);
+   
     Route::apiResource('posts', WazoPostController::class);
 
 });

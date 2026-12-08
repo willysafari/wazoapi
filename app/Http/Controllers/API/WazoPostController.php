@@ -71,7 +71,9 @@ class WazoPostController extends Controller
         $data['category_id'] = $request->input('category_id');
      if(Auth::user()?->role === 'admin') {
          $data['status'] = 'published';
-         $data['published_at'] = now();
+     }
+     if(Auth::user()?->role === 'author' || Auth::user()?->role === 'admin') {
+          $data['published_at'] = now();
      }
         // Save the post to the database
         $post = new Post($data);
@@ -169,8 +171,15 @@ class WazoPostController extends Controller
     public function destroy(string $id)
     {
         //
-        $post = Post::findOrFail($id);
-        $post->delete();
+        $post = Post::find($id);
+        if (!$post) {
+            return response()->json(['message' => 'Post not found'], 404);
+        }
+        if(Auth::check() && (Auth::user()->id === $post->user_id || Auth::user()->role === 'admin')) {
+            $post->delete();
+        } else {
+            return response()->json(['message' => 'Unauthorized to delete'], 403);
+        }
         return response()->json(['status' => 'success', 'message' => 'Post deleted successfully'], 200);
 
     }
