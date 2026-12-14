@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API;
 
 use App\Http\Controllers\Controller;
+use App\Models\Role;
 use App\Models\User;
 // use Dotenv\Validator;
 use Illuminate\Http\Request;
@@ -93,20 +94,20 @@ class AuthController extends Controller
         }
 
         // image upload
-        $imagePath= null;
-        if($request->hasFile('profile_picture') && $request->file('profile_picture')->isValid()){
+        $imagePath = null;
+        if ($request->hasFile('profile_picture') && $request->file('profile_picture')->isValid()) {
             $file = $request->file('profile_picture');
             // generate a unique file path for the uploaded image
-            $fileName = time() . '_' . $file->getClientOriginalName();
+            $fileName = time().'_'.$file->getClientOriginalName();
             // store the file with the generated unique file name
             $file->move(public_path('storage/profile'), $fileName);
-            $imagePath = 'storage/profile/' . $fileName;
+            $imagePath = 'storage/profile/'.$fileName;
         }
 
         // Registration logic here, e.g., create the user
         $user = User::create(array_merge(
             $validated->validated(),
-            ['profile_picture' => $imagePath]
+            ['profile_picture' => $imagePath, 'role_id' => Role::where('name', 'user')->value('id')]
         ));
 
         return response()->json([
@@ -122,7 +123,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         // Logout logic here
-            $request->user()->currentAccessToken()->delete();
+        $request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'status' => 'success',

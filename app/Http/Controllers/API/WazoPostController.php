@@ -5,10 +5,11 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Seo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Auth;
 
 class WazoPostController extends Controller
 {
@@ -18,11 +19,12 @@ class WazoPostController extends Controller
     public function index(Request $request)
     {
         //
-        $posts = Post::all();
+        $posts = Post::with('seo')->get();
+
         return response()->json(['status' => 'success',
-        'message' => 'Posts retrieved successfully',
-        'count' => $posts->count(), 
-         'posts' => $posts], 200);   
+            'message' => 'Posts retrieved successfully',
+            'count' => $posts->count(),
+            'posts' => $posts], 200);
     }
 
     /**
@@ -32,12 +34,12 @@ class WazoPostController extends Controller
     {
         //
         $validated = Validator::make($request->all(), [
-          'user_id' => 'required|integer',
-          'category_id' => 'required|integer',
-          'title' => 'required|string|max:255',
-          'content' => 'required|string',
-          'excerpt' => 'nullable|string|max:255',
-          'thumbnail' => 'nullable|image|max:2048',
+            'user_id' => 'required|integer',
+            'category_id' => 'required|integer',
+            'title' => 'required|string|max:255',
+            'content' => 'required|string',
+            'excerpt' => 'nullable|string|max:255',
+            'thumbnail' => 'nullable|image|max:2048',
         ]);
         if ($validated->fails()) {
             return response()->json(['errors' => $validated->errors()], 422);
@@ -49,18 +51,18 @@ class WazoPostController extends Controller
             return response()->json(['message' => 'Unauthorized'], 401);
         }
         $category = Category::find($request->category_id);
-        if (!$category) {
+        if (! $category) {
             return response()->json(['message' => 'Category not found'], 404);
         }
-       
+
         $imagePath = null;
         if ($request->hasFile('thumbnail') && $request->file('thumbnail')->isValid()) {
-           $file = $request->file('thumbnail');
-           $filename = time() . '_' . $file->getClientOriginalName();
-        //  move file into Storage
-           $file->move(public_path('storage/posts'), $filename);
-        //   move to the database storage
-           $imagePath = 'storage/posts/' . $filename;
+            $file = $request->file('thumbnail');
+            $filename = time().'_'.$file->getClientOriginalName();
+            //  move file into Storage
+            $file->move(public_path('storage/posts'), $filename);
+            //   move to the database storage
+            $imagePath = 'storage/posts/'.$filename;
         }
         $data['title'] = $request->input('title');
         $data['slug'] = Str::slug($request->input('title'));
@@ -69,12 +71,12 @@ class WazoPostController extends Controller
         $data['thumbnail'] = $imagePath ?? null;
         $data['user_id'] = $request->input('user_id');
         $data['category_id'] = $request->input('category_id');
-     if(Auth::user()?->role === 'admin') {
-         $data['status'] = 'published';
-     }
-     if(Auth::user()?->role === 'author' || Auth::user()?->role === 'admin') {
-          $data['published_at'] = now();
-     }
+        if (Auth::user()?->hasRole('admin')) {
+            $data['status'] = 'published';
+        }
+        if (Auth::user()?->hasRole('editor', 'admin')) {
+            $data['published_at'] = now();
+        }
         // Save the post to the database
         $post = new Post($data);
         $post->save();
@@ -103,7 +105,7 @@ class WazoPostController extends Controller
 
         $user = Auth::user();
 
-        if ($user->id !== $post->user_id && $user->role !== 'admin') {
+        if ($user->id !== $post->user_id && ! $user->hasRole('admin')) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -113,6 +115,9 @@ class WazoPostController extends Controller
             'content' => 'sometimes|string',
             'excerpt' => 'nullable|string|max:255',
             'thumbnail' => 'nullable|image|max:2048',
+            'meta_title' => 'required|string|max:255',
+            'meta_description' => 'required|string',
+            'meta_keywords' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -123,12 +128,18 @@ class WazoPostController extends Controller
 
         if ($request->hasFile('thumbnail') && $request->file('thumbnail')->isValid()) {
             $file = $request->file('thumbnail');
-            $filename = time() . '_' . $file->getClientOriginalName();
+            $filename = time().'_'.$file->getClientOriginalName();
             $file->move(public_path('storage/posts'), $filename);
-            $data['thumbnail'] = 'storage/posts/' . $filename;
+            $data['thumbnail'] = 'storage/posts/'.$filename;
         }
 
         $post->update($data);
+
+        $seoData = Seo::where('post_id', $post->id)->first();
+        $seoData->meta_title = $request->meta_title;
+        $seoData->meta_description = $request->meta_description;
+        $seoData->meta_keywords = $request->meta_keywords;
+        $seoData->save();
 
         return response()->json(['status' => 'success', 'message' => 'Post updated successfully', 'post' => $post], 200);
     }
@@ -140,7 +151,7 @@ class WazoPostController extends Controller
     {
         $user = Auth::user();
 
-        if ($user->id !== $post->user_id && $user->role !== 'admin') {
+        if ($user->id !== $post->user_id && ! $user->hasRole('admin')) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
@@ -153,14 +164,14 @@ class WazoPostController extends Controller
         }
 
         $file = $request->file('thumbnail');
-        $filename = time() . '_' . $file->getClientOriginalName();
+        $filename = time().'_'.$file->getClientOriginalName();
         $file->move(public_path('storage/posts'), $filename);
 
         if ($post->thumbnail && file_exists(public_path($post->thumbnail))) {
             unlink(public_path($post->thumbnail));
         }
 
-        $post->update(['thumbnail' => 'storage/posts/' . $filename]);
+        $post->update(['thumbnail' => 'storage/posts/'.$filename]);
 
         return response()->json(['status' => 'success', 'message' => 'Post image updated successfully', 'post' => $post], 200);
     }
@@ -172,14 +183,15 @@ class WazoPostController extends Controller
     {
         //
         $post = Post::find($id);
-        if (!$post) {
+        if (! $post) {
             return response()->json(['message' => 'Post not found'], 404);
         }
-        if(Auth::check() && (Auth::user()->id === $post->user_id || Auth::user()->role === 'admin')) {
+        if (Auth::check() && (Auth::user()->id === $post->user_id || Auth::user()->hasRole('admin'))) {
             $post->delete();
         } else {
             return response()->json(['message' => 'Unauthorized to delete'], 403);
         }
+
         return response()->json(['status' => 'success', 'message' => 'Post deleted successfully'], 200);
 
     }

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['post_id', 'user_id'])]
 class Like extends Model
 {
-    protected $fillable = ['post_id', 'user_id'];
+    protected $fillable = ['post_id', 'user_id', 'status'];
 
     public function post(): BelongsTo
     {

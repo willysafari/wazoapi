@@ -13,7 +13,8 @@ return new class extends Migration
     {
         Schema::create('seos', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('post_id')->constrained()->cascadeOnDelete()->unique();
+            $table->foreignId('post_id')->constrained('posts')->cascadeOnDelete()->unique();
+            // $table->foreignIdFor('post_id')->constrained('posts')->onDelete('cascade');
             $table->string('meta_title');
             $table->text('meta_description')->nullable();
             $table->text('meta_keywords')->nullable();

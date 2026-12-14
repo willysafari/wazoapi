@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class RoleMiddleware
@@ -14,26 +13,18 @@ class RoleMiddleware
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, ...$roles): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        // $user = $request->user();
-        // if (!$user || !in_array($user->role, $roles)) {
-        //     return response()->json(['message' => 'Unauthorized because of role'], 403);
-        // }
+        $user = $request->user();
 
-        // return $next($request);
-
-        if(!Auth::check()){
-            // Additional logic if needed
-            return response()->json(['message' => 'Unauthorized'], 403);    
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated'], 401);
         }
-        $user = Auth::user();
 
-        if(!in_array($user->role, $roles)){
+        if (! $user->hasRole(...$roles)) {
             return response()->json(['message' => 'Unauthorized because of role'], 403);
         }
 
         return $next($request);
-
     }
 }
